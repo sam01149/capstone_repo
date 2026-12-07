@@ -8,7 +8,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { Field, Dialog, Empty, SearchBox, Badge, Table } from "./ui";
-import { api, allPages, mutate, money, when, units } from "../services/api";
+import { api, allPages, mutate, money, formatQuantity, when, units } from "../services/api";
 const statusLabels = {
   DRAFT: "Draft",
   PENDING_CONFIRMATION: "Menunggu validasi stok",
@@ -187,7 +187,7 @@ function OrderForm({ products, order, onClose, onSaved }) {
     order
       ? order.items.map((x) => ({
           productId: x.productId,
-          quantity: x.quantity,
+          quantity: String(Number(x.quantity)),
         }))
       : [{ productId: "", quantity: "1" }],
   );
@@ -355,7 +355,7 @@ function OrderDetail({ order, settings, products, onClose, onChanged }) {
   const waPhone = (order.customer?.phone || "")
     .replace(/[^0-9]/g, "")
     .replace(/^0/, "62");
-  const waText = `Halo ${order.customer?.name || "Pelanggan"}, pesanan ${order.publicCode}:\n${order.items.map((x) => `${x.name}: ${x.quantity} ${units[x.stockUnit]}`).join("\n")}\nTotal ${money(order.totalAmount)}. Stok telah direservasi. Silakan membayar melalui QRIS resmi yang dikirim Sales Admin, lalu kirim bukti transfer untuk diperiksa.`;
+  const waText = `Halo ${order.customer?.name || "Pelanggan"}, pesanan ${order.publicCode}:\n${order.items.map((x) => `${x.name}: ${formatQuantity(x.quantity)} ${units[x.stockUnit]}`).join("\n")}\nTotal ${money(order.totalAmount)}. Stok telah direservasi. Silakan membayar melalui QRIS resmi yang dikirim Sales Admin, lalu kirim bukti transfer untuk diperiksa.`;
   const loadProof = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -401,7 +401,7 @@ function OrderDetail({ order, settings, products, onClose, onChanged }) {
           <tr key={i.productId}>
             <td>{i.name}</td>
             <td>
-              {i.quantity} {units[i.stockUnit]}
+              {formatQuantity(i.quantity)} {units[i.stockUnit]}
             </td>
             <td>{money(i.unitPrice)}</td>
             <td>{money(i.subtotalAmount)}</td>

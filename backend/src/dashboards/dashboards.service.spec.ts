@@ -5,21 +5,26 @@ import type { PrismaService } from '../database/prisma.service.js';
 describe('DashboardsService', () => {
   it('mengembalikan ringkasan nilai dan produk terlaris dari query penjualan', async () => {
     const prisma = {
-      order: {
-        groupBy: vi
-          .fn()
-          .mockResolvedValue([{ status: 'DRAFT', _count: { _all: 2 } }]),
-      },
-      $queryRaw: vi
-        .fn()
-        .mockResolvedValueOnce([{ total: '12500' }])
-        .mockResolvedValueOnce([]),
+      $queryRaw: vi.fn().mockResolvedValue([
+        {
+          orderCounts: [{ status: 'COMPLETED', count: 1 }],
+          totalSales: '12500',
+          bestSelling: [
+            { productId: 'id', name: 'Pupuk', unit: 'KG', quantity: '1.500' },
+          ],
+        },
+      ]),
     };
     const result = await new DashboardsService(
       prisma as unknown as PrismaService,
     ).sales({ from: '2026-10-01T00:00:00Z', to: '2026-11-01T00:00:00Z' });
-    expect(result.totalSales).toBe('12500');
-    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({
+      orderCounts: [{ status: 'COMPLETED', count: 1 }],
+      totalSales: '12500',
+      bestSelling: [
+        { productId: 'id', name: 'Pupuk', unit: 'KG', quantity: '1.500' },
+      ],
+    });
   });
 
   it('menolak periode terbalik dan rentang terlalu panjang', async () => {

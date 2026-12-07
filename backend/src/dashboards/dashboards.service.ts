@@ -20,32 +20,64 @@ export class DashboardsService {
 
   async sales(query: DashboardQueryDto) {
     const period = this.period(query);
-    const [counts, total, best] = await Promise.all([
-      this.prisma.order.groupBy({
-        by: ['status'],
-        where: { createdAt: period },
-        _count: { _all: true },
-      }),
-      this.prisma.$queryRaw<
-        Array<{ total: string }>
-      >`SELECT COALESCE(SUM(total_amount), 0)::text AS total FROM orders WHERE status IN ('CONFIRMED', 'COMPLETED') AND stock_deducted_at >= ${period.gte} AND stock_deducted_at < ${period.lt}`,
-      this.prisma.$queryRaw<
-        Array<{
+    const [summary] = await this.prisma.$queryRaw<
+      Array<{
+        orderCounts: Array<{ status: string; count: number }>;
+        totalSales: string;
+        bestSelling: Array<{
           productId: string;
           name: string;
           unit: string;
           quantity: string;
-        }>
-      >`SELECT i.product_id AS "productId", (array_agg(i.snapshot_name ORDER BY o.stock_deducted_at DESC, i.id DESC))[1] AS name, i.snapshot_unit AS unit, SUM(i.quantity)::text AS quantity FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.status IN ('CONFIRMED', 'COMPLETED') AND o.stock_deducted_at >= ${period.gte} AND o.stock_deducted_at < ${period.lt} GROUP BY i.product_id, i.snapshot_unit ORDER BY SUM(i.quantity) DESC, i.product_id LIMIT 10`,
-    ]);
+        }>;
+      }>
+    >`
+      WITH operational_orders AS (
+        SELECT o.id, o.status, o.created_at, o.stock_deducted_at, o.total_amount
+        FROM orders o
+        WHERE (
+          (o.created_at >= ${period.gte} AND o.created_at < ${period.lt})
+          OR (o.stock_deducted_at >= ${period.gte} AND o.stock_deducted_at < ${period.lt})
+        ) AND NOT EXISTS (
+          SELECT 1
+          FROM order_items i
+          JOIN audit_logs a ON a.target_id = i.product_id::text
+            AND a.target_type = 'PRODUCT'
+            AND a.action = 'LOCAL_UAT_PRODUCT_CREATED'
+          WHERE i.order_id = o.id
+        )
+      ), fulfilled_orders AS (
+        SELECT id, stock_deducted_at, total_amount
+        FROM operational_orders
+        WHERE status IN ('CONFIRMED', 'COMPLETED')
+          AND stock_deducted_at >= ${period.gte} AND stock_deducted_at < ${period.lt}
+      ), order_counts AS (
+        SELECT status, COUNT(*) AS count
+        FROM operational_orders
+        WHERE created_at >= ${period.gte} AND created_at < ${period.lt}
+        GROUP BY status
+      ), best_selling AS (
+        SELECT i.product_id AS "productId",
+          (array_agg(i.snapshot_name ORDER BY o.stock_deducted_at DESC, i.id DESC))[1] AS name,
+          i.snapshot_unit AS unit, SUM(i.quantity) AS quantity
+        FROM order_items i JOIN fulfilled_orders o ON o.id = i.order_id
+        GROUP BY i.product_id, i.snapshot_unit
+        ORDER BY quantity DESC, i.product_id, i.snapshot_unit
+        LIMIT 10
+      )
+      SELECT
+        COALESCE((SELECT jsonb_agg(c ORDER BY c.status) FROM order_counts c), '[]'::jsonb) AS "orderCounts",
+        (SELECT COALESCE(SUM(total_amount), 0)::text FROM fulfilled_orders) AS "totalSales",
+        COALESCE((
+          SELECT jsonb_agg(
+            jsonb_build_object('productId', b."productId", 'name', b.name, 'unit', b.unit, 'quantity', b.quantity::text)
+            ORDER BY b.quantity DESC, b."productId", b.unit
+          ) FROM best_selling b
+        ), '[]'::jsonb) AS "bestSelling"
+    `;
     return {
       period: { from: period.gte, to: period.lt },
-      orderCounts: counts.map((x) => ({
-        status: x.status,
-        count: x._count._all,
-      })),
-      totalSales: total[0]?.total ?? '0',
-      bestSelling: best,
+      ...summary,
     };
   }
 

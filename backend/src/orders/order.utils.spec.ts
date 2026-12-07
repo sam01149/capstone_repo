@@ -22,7 +22,7 @@ describe('order utilities', () => {
   it('membentuk ringkasan WhatsApp dari snapshot server', () => {
     const message = buildWhatsAppMessage({
       publicCode: 'FS-0102030405',
-      totalAmount: 37_500,
+      totalAmount: 42_500,
       items: [
         {
           snapshotName: 'Pupuk NPK',
@@ -31,11 +31,19 @@ describe('order utilities', () => {
           quantity: decimal('1.5'),
           subtotalAmount: 37_500,
         },
+        {
+          snapshotName: 'Cireng',
+          snapshotUnit: 'UNIT',
+          unitPrice: 5_000,
+          quantity: decimal('1.000'),
+          subtotalAmount: 5_000,
+        },
       ],
     });
     expect(message).toContain('Kode pesanan: FS-0102030405');
-    expect(message).toContain('Pupuk NPK: 1.500 KG');
-    expect(message).toContain('Total: Rp37.500');
+    expect(message).toContain('Pupuk NPK: 1,5 KG');
+    expect(message).toContain('Cireng: 1 UNIT');
+    expect(message).toContain('Total: Rp42.500');
     expect(message).not.toContain('undefined');
   });
 });

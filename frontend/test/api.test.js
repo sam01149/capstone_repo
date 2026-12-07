@@ -1,7 +1,12 @@
-﻿import { test, beforeEach, after } from "node:test";
+import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
-import { api, mutate, allPages } from "../src/services/api.js";
+import { api, mutate, allPages, formatQuantity } from "../src/services/api.js";
 const originalFetch = globalThis.fetch;
+test("format jumlah mengikuti penulisan Indonesia hingga tiga desimal", () => {
+  assert.equal(formatQuantity("1.000"), "1");
+  assert.equal(formatQuantity("1.500"), "1,5");
+  assert.equal(formatQuantity("1234.125"), "1.234,125");
+});
 beforeEach(() => {
   globalThis.document = { cookie: "farmsight_csrf=csrf-demo" };
 });
@@ -98,13 +103,25 @@ test("retry setelah koneksi putus mempertahankan idempotency key", async () => {
   assert.equal(keys[0], keys[1]);
 });
 test("membaca seluruh pagination tanpa fallback mock", async () => {
+  const urls = [];
   let calls = 0;
-  globalThis.fetch = async () => {
+  globalThis.fetch = async (url) => {
+    urls.push(url);
     calls++;
     return response({ items: [{ id: calls }], pagination: { total: 2 } });
   };
   assert.deepEqual(await allPages("/products"), [{ id: 1 }, { id: 2 }]);
   assert.equal(calls, 2);
+  assert.ok(urls[0].endsWith("/products?page=1&limit=100"));
+});
+test("mendukung limit khusus pada allPages seperti recommendations restock", async () => {
+  const urls = [];
+  globalThis.fetch = async (url) => {
+    urls.push(url);
+    return response({ items: [], pagination: { total: 0 } });
+  };
+  assert.deepEqual(await allPages("/recommendations/restock", 50), []);
+  assert.ok(urls[0].endsWith("/recommendations/restock?page=1&limit=50"));
 });
 test("refresh gagal tidak mengulangi mutation", async () => {
   let mutations = 0;
