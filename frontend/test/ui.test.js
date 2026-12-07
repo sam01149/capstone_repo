@@ -83,7 +83,14 @@ beforeEach(() => {
         totalProducts: 2,
         lowStock: [],
         outOfStock: [],
-        stockByUnit: [],
+        stockByUnit: [
+          {
+            unit: "UNIT",
+            quantity: "4.000",
+            reservedQuantity: "0.000",
+            availableQuantity: "4.000",
+          },
+        ],
       });
     if (path.endsWith("/dashboards/sales"))
       return json({ totalSales: "0", orderCounts: [], bestSelling: [] });
@@ -160,6 +167,10 @@ test("sesi server hanya membuka portal setelah klik staf dan remount tetap landi
   await click(button("Masuk Staf"));
   assert.ok(container.querySelector(".portal"));
   assert.match(container.textContent, /UAT Admin/);
+  assert.deepEqual(
+    [...container.querySelectorAll("tbody td")].map((cell) => cell.textContent),
+    ["Unit", "4", "0", "4"],
+  );
   await act(async () => root.unmount());
   root = createRoot(container);
   await render();
@@ -167,7 +178,7 @@ test("sesi server hanya membuka portal setelah klik staf dan remount tetap landi
   assert.equal(container.querySelector(".portal"), null);
   assert.match(container.textContent, /Olahan Segar Hasil Tani/);
 });
-test("katalog mengambil data server, menolak tambah stok habis dan memakai ringkasan harga terbaru", async () => {
+test("katalog menolak tambah stok habis dan menampilkan ringkasan serta unduhan dari server", async ({ mock }) => {
   await render();
   await click(button("Lihat Katalog"));
   assert.match(container.textContent, /Produk Uji A/);
@@ -194,7 +205,13 @@ test("katalog mengambil data server, menolak tambah stok habis dan memakai ringk
     { productId: "p1", quantity: "1" },
   ]);
   assert.equal(JSON.parse(call.options.body).totalAmount, undefined);
-  assert.match(container.textContent, /11\.000/);
+  assert.match(container.textContent, /Produk Uji A · 1 Unit × Rp\s*11\.000/);
+  const createUrl = mock.method(URL, "createObjectURL", () => "blob:summary");
+  mock.method(URL, "revokeObjectURL", () => {});
+  mock.method(window.HTMLAnchorElement.prototype, "click", () => {});
+  await click(button("Unduh ringkasan"));
+  const blob = createUrl.mock.calls[0].arguments[0];
+  assert.match(await blob.text(), /Produk Uji A — 1 Unit × Rp\s*11\.000/);
 });
 test("server tidak dapat dihubungi menghasilkan pesan yang dapat ditindaklanjuti", async () => {
   globalThis.fetch = async () => {

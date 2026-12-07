@@ -1,4 +1,4 @@
-﻿export const API_BASE_URL =
+export const API_BASE_URL =
   import.meta.env?.VITE_API_BASE_URL || "http://localhost:3000/api/v1";
 let refreshing;
 function csrf() {
@@ -77,12 +77,12 @@ export async function mutate(path, body, method = "POST", key) {
     throw error;
   }
 }
-export async function allPages(path) {
+export async function allPages(path, limit = 100) {
   const items = [];
   let page = 1;
   while (true) {
     const value = await api(
-      `${path}${path.includes("?") ? "&" : "?"}page=${page}&limit=100`,
+      `${path}${path.includes("?") ? "&" : "?"}page=${page}&limit=${limit}`,
     );
     items.push(...value.items);
     const total = value.pagination?.total ?? value.total ?? items.length;
@@ -104,6 +104,9 @@ export const money = (value) =>
     currency: "IDR",
     maximumFractionDigits: 0,
   }).format(Number(value || 0));
+export const formatQuantity = new Intl.NumberFormat("id-ID", {
+  maximumFractionDigits: 3,
+}).format;
 export const when = (value) =>
   value ? new Date(value).toLocaleString("id-ID") : "-";
 export const roles = {

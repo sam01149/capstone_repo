@@ -1,8 +1,15 @@
-﻿import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAction } from "./feedback";
 import { Leaf, ShoppingCart, LogIn, Package, Plus } from "lucide-react";
 import { Field, Dialog, Empty, SearchBox, Badge } from "./ui";
-import { allPages, mutate, money, download, units } from "../services/api";
+import {
+  allPages,
+  mutate,
+  money,
+  formatQuantity,
+  download,
+  units,
+} from "../services/api";
 
 export function Catalog({ onBack, onLogin }) {
   const [products, setProducts] = useState([]);
@@ -159,6 +166,11 @@ export function Catalog({ onBack, onLogin }) {
                     <button
                       className="primary"
                       disabled={p.availability === "OUT_OF_STOCK"}
+                      title={
+                        p.availability === "OUT_OF_STOCK"
+                          ? "Stok habis"
+                          : undefined
+                      }
                       onClick={() => add(p)}
                     >
                       <Plus size={15} />
@@ -249,7 +261,7 @@ function Checkout({ cart, setCart, onClose }) {
       "",
       ...result.items.map(
         (x) =>
-          `${x.name} — ${x.quantity} ${units[x.stockUnit] || x.stockUnit} × ${money(x.unitPrice)} = ${money(x.subtotalAmount)}`,
+          `${x.name} — ${formatQuantity(x.quantity)} ${units[x.stockUnit] || x.stockUnit} × ${money(x.unitPrice)} = ${money(x.subtotalAmount)}`,
       ),
       "",
       `Total: ${money(result.totalAmount)}`,
@@ -272,7 +284,10 @@ function Checkout({ cart, setCart, onClose }) {
               <div className="order-item" key={item.productId}>
                 <div>
                   <strong>{item.name}</strong>
-                  <small className="muted"> · {money(item.price)}</small>
+                  <small className="muted">
+                    {" "}· {money(item.price)} /{" "}
+                    {units[item.stockUnit] || item.stockUnit}
+                  </small>
                 </div>
                 <input
                   aria-label={`Jumlah ${item.name}`}
@@ -364,7 +379,8 @@ function Checkout({ cart, setCart, onClose }) {
               <h3>Ringkasan {draft.publicCode}</h3>
               {draft.items.map((x) => (
                 <p key={x.productId}>
-                  {x.name} · {x.quantity} × {money(x.unitPrice)}
+                  {x.name} · {formatQuantity(x.quantity)}{" "}
+                  {units[x.stockUnit] || x.stockUnit} × {money(x.unitPrice)}
                 </p>
               ))}
               <strong>Total terbaru: {money(draft.totalAmount)}</strong>
