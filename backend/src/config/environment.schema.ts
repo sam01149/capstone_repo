@@ -19,6 +19,7 @@ const environmentSchema = Joi.object({
   FRONTEND_ORIGIN: Joi.string()
     .uri({ scheme: ['http', 'https'] })
     .required(),
+  FRONTEND_DIST_PATH: Joi.string().max(2048).optional(),
   COOKIE_SECURE: Joi.boolean().truthy('true').falsy('false').default(false),
   JWT_ACCESS_SECRET: Joi.string().min(64).required(),
   PASSWORD_PEPPER: Joi.string().min(32).required(),

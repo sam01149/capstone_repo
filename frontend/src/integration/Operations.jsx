@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useAction } from "./feedback";
 import { Plus } from "lucide-react";
 import {
@@ -6,6 +6,7 @@ import {
   mutate,
   allPages,
   money,
+  formatQuantity,
   when,
   roles,
   units,
@@ -89,9 +90,9 @@ export function Products() {
                 <td>{p.category.name}</td>
                 <td>{money(p.price)}</td>
                 <td>
-                  Minimum {p.minimumStock}
+                  Minimum {formatQuantity(p.minimumStock)}
                   <small>
-                    SS {p.safetyStock} · ROP {p.reorderPoint}
+                    SS {formatQuantity(p.safetyStock)} · ROP {formatQuantity(p.reorderPoint)}
                   </small>
                 </td>
                 <td>
@@ -226,7 +227,7 @@ export function Products() {
                     min="0"
                     step="0.001"
                     required
-                    defaultValue={editing[k] || "0"}
+                    defaultValue={Number(editing[k] ?? 0)}
                   />
                 ))}
                 <Field
@@ -610,15 +611,15 @@ export function Inventory({ readOnly = false }) {
                     {x.sku} · {units[x.stockUnit]}
                   </small>
                 </td>
-                <td>{x.currentStock}</td>
-                <td>{x.reservedStock}</td>
+                <td>{formatQuantity(x.currentStock)}</td>
+                <td>{formatQuantity(x.reservedStock)}</td>
                 <td>
                   <Badge tone={Number(x.availableStock) <= 0 ? "danger" : ""}>
-                    {x.availableStock}
+                    {formatQuantity(x.availableStock)}
                   </Badge>
                 </td>
                 <td>
-                  {x.minimumStock} / {x.reorderPoint}
+                  {formatQuantity(x.minimumStock)} / {formatQuantity(x.reorderPoint)}
                 </td>
                 {!readOnly && (
                   <td>
@@ -659,10 +660,10 @@ export function Inventory({ readOnly = false }) {
                 <td>{m.product.name}</td>
                 <td>{m.type}</td>
                 <td>
-                  {m.quantity} {units[m.product.stockUnit]}
+                  {formatQuantity(m.quantity)} {units[m.product.stockUnit]}
                 </td>
                 <td>
-                  {m.stockBefore} → {m.stockAfter}
+                  {formatQuantity(m.stockBefore)} → {formatQuantity(m.stockAfter)}
                 </td>
                 <td>{m.actor.name}</td>
                 <td>{m.note || m.reasonCode}</td>
@@ -677,8 +678,9 @@ export function Inventory({ readOnly = false }) {
           onClose={() => setEditing(null)}
         >
           <p className="notice">
-            Fisik {editing.currentStock} · Reserved {editing.reservedStock} ·
-            Tersedia {editing.availableStock} {units[editing.stockUnit]}
+            Fisik {formatQuantity(editing.currentStock)} · Dicadangkan{" "}
+            {formatQuantity(editing.reservedStock)} · Tersedia{" "}
+            {formatQuantity(editing.availableStock)} {units[editing.stockUnit]}
           </p>
           <form
             onSubmit={(e) => {
@@ -797,9 +799,9 @@ export function Overview({ user }) {
             {data.inventory.stockByUnit.map((x) => (
               <tr key={x.unit}>
                 <td>{units[x.unit]}</td>
-                <td>{x.quantity}</td>
-                <td>{x.reservedQuantity}</td>
-                <td>{x.availableQuantity}</td>
+                <td>{formatQuantity(x.quantity)}</td>
+                <td>{formatQuantity(x.reservedQuantity)}</td>
+                <td>{formatQuantity(x.availableQuantity)}</td>
               </tr>
             ))}
           </Table>
@@ -820,7 +822,7 @@ export function Overview({ user }) {
                 <tr key={x.productId}>
                   <td>{x.name}</td>
                   <td>
-                    {x.quantity} {units[x.unit]}
+                    {formatQuantity(x.quantity)} {units[x.unit]}
                   </td>
                 </tr>
               ))}
@@ -873,6 +875,18 @@ export function Notifications() {
     </section>
   );
 }
+const reportQuantityColumns = new Set([
+  "stok",
+  "dicadangkan",
+  "tersedia",
+  "minimum",
+  "safetyStock",
+  "reorderPoint",
+  "jumlah",
+  "sebelum",
+  "sesudah",
+]);
+
 export function Reports({ role }) {
   const types =
     role === "SALES_ADMIN"
@@ -988,8 +1002,12 @@ export function Reports({ role }) {
             <Table headings={Object.keys(data.rows[0])}>
               {data.rows.map((row, i) => (
                 <tr key={i}>
-                  {Object.values(row).map((v, j) => (
-                    <td key={j}>{String(v ?? "-")}</td>
+                  {Object.entries(row).map(([column, value]) => (
+                    <td key={column}>
+                      {value != null && reportQuantityColumns.has(column)
+                        ? formatQuantity(value)
+                        : String(value ?? "-")}
+                    </td>
                   ))}
                 </tr>
               ))}
@@ -1021,7 +1039,7 @@ export function Forecasts() {
     setRecommendation(reco);
   }, []);
   useEffect(() => {
-    run(async () => setRestock(await allPages("/recommendations/restock")));
+    run(async () => setRestock(await allPages("/recommendations/restock", 50)));
   }, [run]);
   useEffect(() => {
     if (productId) run(() => load(productId));
@@ -1208,7 +1226,9 @@ function Recommendation({ value }) {
               ? v
                 ? "Ya"
                 : "Tidak"
-              : String(v ?? "Belum tersedia")}
+              : ["currentStock", "safetyStock", "reorderPoint"].includes(k)
+                ? formatQuantity(v)
+                : String(v ?? "Belum tersedia")}
           </p>
         ))}
       {!value.lastSuccessfulRunId && (

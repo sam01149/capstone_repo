@@ -621,6 +621,68 @@ describe('FarmSight order and public catalog API (e2e)', () => {
     expect(csv.text).toContain("'=1+1");
   });
 
+  it('mengecualikan pesanan UAT dari seluruh ringkasan dashboard penjualan', async () => {
+    const sales = await login('sales.orders@example.test', 'SalesPassword123');
+    const category = await prisma.category.findUniqueOrThrow({
+      where: { slug: 'pupuk' },
+    });
+    const fixture = await prisma.product.create({
+      data: {
+        sku: 'PUPUK-99',
+        skuNormalized: 'pupuk-99',
+        name: 'Pupuk Kemasan',
+        slug: 'pupuk-kemasan',
+        categoryId: category.id,
+        price: 10_000,
+        inventoryBalance: { create: { currentStock: '20' } },
+      },
+    });
+    await prisma.auditLog.create({
+      data: {
+        action: 'LOCAL_UAT_PRODUCT_CREATED',
+        targetType: 'PRODUCT',
+        targetId: fixture.id,
+      },
+    });
+    const draft = await request(app.getHttpServer())
+      .post('/api/v1/public/order-drafts')
+      .set('idempotency-key', randomUUID())
+      .send({
+        customerName: 'Pelanggan Pengujian',
+        customerPhone: '0812 3456 7890',
+        items: [...items('3'), { productId: fixture.id, quantity: '8' }],
+      })
+      .expect(201);
+    const uatOrder = await prisma.order.findUniqueOrThrow({
+      where: { publicCode: draft.body.data.publicCode },
+    });
+    await transition(sales, uatOrder.id, 'SUBMIT');
+    await transition(sales, uatOrder.id, 'CONFIRM');
+    await transition(sales, uatOrder.id, 'COMPLETE');
+
+    const url = '/api/v1/dashboards/sales';
+    const onlyUat = await sales.agent.get(url).expect(200);
+    expect(onlyUat.body.data).toMatchObject({
+      orderCounts: [],
+      totalSales: '0',
+      bestSelling: [],
+    });
+
+    const realOrder = await createInternal(sales, '2');
+    const realOrderId = realOrder.body.data.id as string;
+    await transition(sales, realOrderId, 'SUBMIT');
+    await transition(sales, realOrderId, 'CONFIRM');
+    await transition(sales, realOrderId, 'COMPLETE');
+    const operational = await sales.agent.get(url).expect(200);
+    expect(operational.body.data).toMatchObject({
+      orderCounts: [{ status: 'COMPLETED', count: 1 }],
+      totalSales: '50000',
+      bestSelling: [
+        { productId, name: 'Pupuk NPK Order', unit: 'KG', quantity: '2.000' },
+      ],
+    });
+  });
+
   it('membatalkan reservasi tanpa movement dan melindungi saldo bebas dari mutasi manual', async () => {
     const sales = await login('sales.orders@example.test', 'SalesPassword123');
     const stock = await login('stock.orders@example.test', 'StockPassword123');

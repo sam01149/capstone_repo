@@ -1,4 +1,4 @@
-﻿button,
+button,
 .button {
   display: inline-flex;
   align-items: center;
@@ -14,19 +14,23 @@
   cursor: pointer;
   transition: background 0.15s;
 }
-button:hover,
-.button:hover {
+button:hover:not(:disabled),
+.button:hover:not(:disabled) {
   background: #edf5ef;
 }
 button:disabled {
   opacity: 0.55;
-  cursor: wait;
+  cursor: not-allowed;
 }
 button.primary,
 .button.primary {
   background: #1b4332;
   color: #fff;
   border-color: #1b4332;
+}
+button.primary:hover:not(:disabled),
+.button.primary:hover:not(:disabled) {
+  background: #23533e;
 }
 button.danger {
   color: #a72f36;

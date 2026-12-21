@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import type { Prisma } from '../generated/prisma/client.js';
-import { decimalString } from '../inventory/decimal.utils.js';
+
+const quantityFormat = new Intl.NumberFormat('id-ID', {
+  maximumFractionDigits: 3,
+});
 
 interface WhatsAppOrderSummary {
   publicCode: string;
@@ -39,7 +42,7 @@ export function buildWhatsAppMessage(order: WhatsAppOrderSummary): string {
     `Kode pesanan: ${order.publicCode}`,
     ...order.items.map(
       (item) =>
-        `- ${item.snapshotName}: ${decimalString(item.quantity)} ${item.snapshotUnit} x Rp${item.unitPrice.toLocaleString('id-ID')} = Rp${item.subtotalAmount.toLocaleString('id-ID')}`,
+        `- ${item.snapshotName}: ${quantityFormat.format(item.quantity.toNumber())} ${item.snapshotUnit} x Rp${item.unitPrice.toLocaleString('id-ID')} = Rp${item.subtotalAmount.toLocaleString('id-ID')}`,
     ),
     `Total: Rp${order.totalAmount.toLocaleString('id-ID')}`,
     'Mohon informasi pembayaran.',
