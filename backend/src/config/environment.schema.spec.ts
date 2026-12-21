@@ -88,4 +88,13 @@ describe('validateEnvironment', () => {
       ).toThrow('Konfigurasi environment tidak valid');
     }
   });
+
+  it('menerima FRONTEND_DIST_PATH opsional untuk penyajian same-origin', () => {
+    expect(
+      validateEnvironment({
+        ...required,
+        FRONTEND_DIST_PATH: '/app/frontend/dist',
+      }).FRONTEND_DIST_PATH,
+    ).toBe('/app/frontend/dist');
+  });
 });
