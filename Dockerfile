@@ -15,8 +15,8 @@ COPY backend/package.json backend/package-lock.json ./
 RUN npm ci
 COPY backend/prisma ./prisma
 COPY backend/prisma.config.ts ./prisma.config.ts
-RUN DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder" npm run prisma:generate
 COPY backend/tsconfig*.json backend/nest-cli.json ./
+RUN DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder" npm run prisma:generate
 COPY backend/src ./src
 RUN npm run build
 
